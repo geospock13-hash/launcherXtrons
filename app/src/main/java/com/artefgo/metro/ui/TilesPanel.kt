@@ -57,6 +57,10 @@ import androidx.compose.ui.unit.sp
 import com.artefgo.metro.data.AppEntry
 import com.artefgo.metro.data.StartLayout
 import com.artefgo.metro.data.TileCfg
+import com.artefgo.metro.data.UpdateState
+import com.artefgo.metro.data.Updater
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.clickable
 
 /** Acciones de edición de un mosaico. */
 class TileActions(
@@ -117,6 +121,16 @@ fun TilesPanel(
                     Icon(Icons.Outlined.Settings, contentDescription = "Configuración", tint = theme.text)
                 }
             }
+        }
+        val update by Updater.state.collectAsStateWithLifecycle()
+        val avail = update as? UpdateState.Available
+        if (avail != null && !editMode) {
+            Text(
+                "Actualización ${avail.release.versionName} disponible · tocar",
+                color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).background(Metro.Emerald)
+                    .clickable(onClick = onOpenSettings).padding(8.dp)
+            )
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val gap = 6.dp

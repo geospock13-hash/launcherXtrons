@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// El número de compilación de GitHub Actions es el versionCode (lo usa el actualizador).
+val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.artefgo.metro"
     compileSdk = 35
@@ -12,14 +15,30 @@ android {
         applicationId = "com.artefgo.metro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = runNumber
+        versionName = "1.0.$runNumber"
+    }
+
+    // Firma fija desde GitHub Secrets (SIGNING_KEYSTORE_B64 / SIGNING_PASSWORD).
+    // Así cada APK nuevo se instala encima del anterior. Sin secretos se usa la firma de depuración.
+    val keystorePath = System.getenv("SIGNING_STORE_FILE")
+    val keystorePass = System.getenv("SIGNING_PASSWORD")
+    val hasReleaseKey = !keystorePath.isNullOrBlank() && !keystorePass.isNullOrBlank() && file(keystorePath).exists()
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("artefgo") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePass
+                keyAlias = "artefgo"
+                keyPassword = keystorePass
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "artefgo" else "debug")
         }
     }
     compileOptions {
@@ -27,7 +46,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

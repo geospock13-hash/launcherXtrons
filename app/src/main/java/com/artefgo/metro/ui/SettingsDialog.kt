@@ -50,6 +50,9 @@ import com.artefgo.metro.LauncherViewModel
 import com.artefgo.metro.data.BRANDS
 import com.artefgo.metro.data.BodyType
 import com.artefgo.metro.data.CAR_COLORS
+import com.artefgo.metro.data.UpdateState
+import com.artefgo.metro.data.Updater
+import androidx.compose.material3.LinearProgressIndicator
 import com.artefgo.metro.scene.drawScene
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -198,6 +201,9 @@ fun SettingsDialog(
                 }
             }
 
+            Section("actualizaciones")
+            UpdateSection(vm)
+
             Section("sistema")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Launcher predeterminado", false) { ctx.safeStart(Settings.ACTION_HOME_SETTINGS) }
@@ -249,5 +255,43 @@ private fun ThemeSwatch(t: LauncherTheme, selected: Boolean, onClick: () -> Unit
             }
         }
         Text(t.name, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun UpdateSection(vm: LauncherViewModel) {
+    val state by Updater.state.collectAsStateWithLifecycle()
+    Text("Versión instalada: ${Updater.currentVersionName}", color = Color.White, fontSize = 14.sp)
+    Spacer(Modifier.height(6.dp))
+    when (val s = state) {
+        UpdateState.Idle -> Chip("Buscar actualización", false) { vm.checkUpdate() }
+        UpdateState.Checking -> Text("Buscando…", color = Metro.SubText, fontSize = 13.sp)
+        UpdateState.UpToDate -> {
+            Text("Ya tienes la última versión.", color = Metro.SubText, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Chip("Buscar otra vez", false) { vm.checkUpdate() }
+        }
+        is UpdateState.Available -> {
+            Text("Hay una versión nueva: ${s.release.versionName}", color = Metro.Lime, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            Chip("Descargar e instalar", true) { vm.downloadAndInstall(s.release) }
+        }
+        is UpdateState.Downloading -> {
+            Text("Descargando ${s.release.versionName}… ${(s.progress * 100).toInt()}%", color = Metro.SubText, fontSize = 13.sp)
+            LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
+        is UpdateState.Ready -> {
+            Text(
+                "Descargada. Si Android pide permiso para \"instalar apps desconocidas\", actívalo, regresa y toca Instalar.",
+                color = Metro.SubText, fontSize = 13.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Chip("Instalar ${s.release.versionName}", true) { vm.install(s.file) }
+        }
+        is UpdateState.Error -> {
+            Text(s.message, color = Metro.Red, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Chip("Reintentar", false) { vm.checkUpdate() }
+        }
     }
 }

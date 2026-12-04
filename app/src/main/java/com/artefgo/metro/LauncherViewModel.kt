@@ -15,7 +15,10 @@ import androidx.lifecycle.viewModelScope
 import com.artefgo.metro.data.AppsRepository
 import com.artefgo.metro.data.COLOR_CHOICES
 import com.artefgo.metro.data.DEFAULT_WIDGETS
+import com.artefgo.metro.data.ReleaseInfo
 import com.artefgo.metro.data.StartLayout
+import com.artefgo.metro.data.UpdateState
+import com.artefgo.metro.data.Updater
 import com.artefgo.metro.data.TileCfg
 import com.artefgo.metro.data.WidgetCfg
 import com.artefgo.metro.data.WidgetType
@@ -104,7 +107,25 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         restartObd()
+        // Revisa en silencio si hay versión nueva al arrancar y luego cada 6 horas
+        viewModelScope.launch {
+            delay(8_000L)
+            while (isActive) {
+                Updater.check(silent = true)
+                delay(6 * 60 * 60_000L)
+            }
+        }
     }
+
+    fun checkUpdate() = viewModelScope.launch { Updater.check() }
+
+    fun downloadAndInstall(release: ReleaseInfo) = viewModelScope.launch {
+        Updater.download(getApplication(), release)
+        val s = Updater.state.value
+        if (s is UpdateState.Ready) Updater.install(getApplication(), s.file)
+    }
+
+    fun install(file: java.io.File) = Updater.install(getApplication(), file)
 
     private fun restartObd() = obd.start(viewModelScope, prefs.obdAddress.value)
 
