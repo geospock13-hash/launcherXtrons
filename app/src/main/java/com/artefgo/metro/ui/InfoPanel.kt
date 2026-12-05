@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Cloud
@@ -105,6 +106,7 @@ fun InfoPanel(
     actions: WidgetActions,
     now: LocalDateTime,
     weather: Weather?,
+    weatherError: String?,
     gps: GpsState,
     obd: ObdState,
     media: NowPlaying?,
@@ -166,7 +168,7 @@ fun InfoPanel(
                         WidgetType.WEATHER -> Box(
                             Modifier.fillMaxWidth().then(if (bg != null) Modifier.background(bg).padding(8.dp) else Modifier)
                         ) {
-                            Box(Modifier.align(if (w.span == 1) Alignment.TopEnd else Alignment.TopStart)) { WeatherBox(weather) }
+                            Box(Modifier.align(if (w.span == 1) Alignment.TopEnd else Alignment.TopStart)) { WeatherBox(weather, weatherError, gps.lat != null) }
                         }
                         WidgetType.SPEED -> GaugeTile(
                             "velocidad", speed?.roundToInt()?.toString() ?: "—", "km/h",
@@ -271,12 +273,18 @@ private fun WidgetFrame(
 }
 
 @Composable
-private fun WeatherBox(weather: Weather?) {
+private fun WeatherBox(weather: Weather?, error: String?, hasLocation: Boolean) {
     val theme = LocalLauncherTheme.current
     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(top = 8.dp)) {
         if (weather == null) {
             Text("clima", color = theme.subText, fontSize = 14.sp)
-            Text("buscando…", color = theme.subText, fontSize = 12.sp)
+            val msg = when {
+                !hasLocation -> "esperando ubicación…"
+                error != null -> "sin clima: $error"
+                else -> "buscando…"
+            }
+            Text(msg, color = theme.subText, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp))
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

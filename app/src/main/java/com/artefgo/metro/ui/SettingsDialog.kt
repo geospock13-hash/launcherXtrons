@@ -55,6 +55,7 @@ import com.artefgo.metro.data.BRANDS
 import com.artefgo.metro.data.BodyType
 import com.artefgo.metro.data.CAR_COLORS
 import com.artefgo.metro.data.UpdateState
+import com.artefgo.metro.data.MediaHub
 import com.artefgo.metro.data.Updater
 import androidx.compose.material3.LinearProgressIndicator
 import com.artefgo.metro.scene.drawScene
@@ -215,6 +216,9 @@ fun SettingsDialog(
                 Chip("Ajustes de Android", false) { ctx.safeStart(Settings.ACTION_SETTINGS) }
             }
 
+            Section("diagnóstico de música")
+            MusicDiagnostics()
+
             Section("desarrollador")
             DeveloperSection()
 
@@ -344,4 +348,32 @@ private fun DeveloperSection() {
         Spacer(Modifier.height(6.dp))
         Text(DevTools.summary(ctx), color = Metro.SubText, fontSize = 11.sp)
     }
+}
+
+/** Muestra qué sesiones, notificaciones y broadcasts de música ve el launcher (útil con ZLink). */
+@Composable
+private fun MusicDiagnostics() {
+    val diag by MediaHub.diag.collectAsStateWithLifecycle()
+    val access by MediaHub.hasAccess.collectAsStateWithLifecycle()
+    var sessions by remember { mutableStateOf(MediaHub.sessionsSummary()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            sessions = MediaHub.sessionsSummary()
+            delay(2000)
+        }
+    }
+    Text(
+        "Pon una canción en ZLink y toma captura de esta sección si no aparece en el inicio.",
+        color = Metro.SubText, fontSize = 12.sp
+    )
+    Text(
+        "Acceso a notificaciones: " + if (access) "sí" else "NO (actívalo en sistema)",
+        color = if (access) Metro.Lime else Metro.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
+    )
+    Text("Sesiones multimedia:", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+    if (sessions.isEmpty()) Text("  (ninguna)", color = Metro.SubText, fontSize = 12.sp)
+    sessions.forEach { Text("  • $it", color = Metro.SubText, fontSize = 12.sp) }
+    Text("Notificaciones y broadcasts recientes:", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+    if (diag.isEmpty()) Text("  (nada todavía)", color = Metro.SubText, fontSize = 12.sp)
+    diag.forEach { Text("  $it", color = Metro.SubText, fontSize = 11.sp) }
 }

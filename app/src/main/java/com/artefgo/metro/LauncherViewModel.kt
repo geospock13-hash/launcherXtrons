@@ -42,6 +42,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _weather = MutableStateFlow<Weather?>(null)
     val weather: StateFlow<Weather?> = _weather
+    private val _weatherError = MutableStateFlow<String?>(null)
+    val weatherError: StateFlow<String?> = _weatherError
 
     private val bgFile get() = File(getApplication<Application>().filesDir, "fondo.jpg")
     private val _bgImage = MutableStateFlow<ImageBitmap?>(null)
@@ -94,11 +96,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val lat = s.lat
                 val lon = s.lon
                 if (lat != null && lon != null) {
-                    val w = WeatherRepository.fetch(lat, lon)
+                    val r = WeatherRepository.fetch(lat, lon)
+                    val w = r.getOrNull()
                     if (w != null) {
                         _weather.value = w
+                        _weatherError.value = null
                         delay(15 * 60_000L)
                     } else {
+                        _weatherError.value = r.exceptionOrNull()?.message ?: "sin conexión"
                         delay(60_000L)
                     }
                 } else {

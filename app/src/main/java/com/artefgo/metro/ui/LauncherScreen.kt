@@ -71,6 +71,7 @@ fun LauncherScreen(vm: LauncherViewModel) {
     val gps by vm.location.state.collectAsStateWithLifecycle()
     val obd by vm.obd.state.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
+    val weatherError by vm.weatherError.collectAsStateWithLifecycle()
     val media by MediaHub.nowPlaying.collectAsStateWithLifecycle()
     val hasMedia by MediaHub.hasAccess.collectAsStateWithLifecycle()
     val themeId by vm.prefs.themeId.collectAsStateWithLifecycle()
@@ -151,6 +152,7 @@ fun LauncherScreen(vm: LauncherViewModel) {
                 },
                 now = now,
                 weather = weather,
+                weatherError = weatherError,
                 gps = gps,
                 obd = obd,
                 media = media,
