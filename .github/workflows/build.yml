@@ -3,6 +3,9 @@ name: Compilar APK
 on:
   push:
   workflow_dispatch:
+  # Cada 5 días solo "toca" la llave de firma para que la caché de GitHub no la borre por inactividad.
+  schedule:
+    - cron: "17 9 */5 * *"
 
 jobs:
   build:
@@ -15,31 +18,61 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      # Llave de firma fija guardada en la caché privada de Actions (no está en el repositorio).
+      # Así todas las versiones tienen la misma firma y se instalan encima de la anterior.
+      - name: Recuperar llave de firma
+        id: key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/artefgo-signing
+          key: artefgo-signing-v1
+      - name: Crear llave de firma (solo la primera vez)
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/artefgo-signing
+          PASS=$(openssl rand -hex 16)
+          printf '%s' "$PASS" > ~/artefgo-signing/password.txt
+          keytool -genkeypair -keystore ~/artefgo-signing/artefgo.jks -storepass "$PASS" -keypass "$PASS" \
+            -alias artefgo -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Artefgo Studio Labs, O=Artefgo, C=MX"
+      - name: Guardar llave de firma
+        if: steps.key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/artefgo-signing
+          key: artefgo-signing-v1
+      - name: Usar llave de firma
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SECRET_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -n "$SECRET_KEYSTORE_B64" ] && [ -n "$SECRET_PASSWORD" ]; then
+            echo "$SECRET_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/artefgo.jks"
+            STORE="$RUNNER_TEMP/artefgo.jks"; PASS="$SECRET_PASSWORD"
+          else
+            STORE="$HOME/artefgo-signing/artefgo.jks"; PASS=$(cat ~/artefgo-signing/password.txt)
+          fi
+          echo "::add-mask::$PASS"
+          echo "SIGNING_STORE_FILE=$STORE" >> "$GITHUB_ENV"
+          echo "SIGNING_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
       - uses: gradle/actions/setup-gradle@v4
+        if: github.event_name != 'schedule'
         with:
           gradle-version: "8.10.2"
-      - name: Preparar llave de firma (GitHub Secrets)
-        env:
-          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$SIGNING_KEYSTORE_B64" ]; then
-            echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/artefgo.jks"
-            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/artefgo.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::Sin SIGNING_KEYSTORE_B64: el APK se firma con llave de depuración y no se podrá actualizar encima."
-          fi
       - name: Compilar
-        env:
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        if: github.event_name != 'schedule'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           gradle assembleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'schedule'
         with:
           name: ArtefgoMetro-APK
           path: app/build/outputs/apk/release/*.apk
       - name: Publicar APK en Releases
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
