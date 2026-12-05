@@ -35,6 +35,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -205,11 +209,14 @@ fun SettingsDialog(
             UpdateSection(vm)
 
             Section("sistema")
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Launcher predeterminado", false) { ctx.safeStart(Settings.ACTION_HOME_SETTINGS) }
                 Chip("Acceso a notificaciones", false) { ctx.safeStart(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
                 Chip("Ajustes de Android", false) { ctx.safeStart(Settings.ACTION_SETTINGS) }
             }
+
+            Section("desarrollador")
+            DeveloperSection()
 
             Spacer(Modifier.height(16.dp))
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Listo", fontSize = 16.sp) }
@@ -293,5 +300,48 @@ private fun UpdateSection(vm: LauncherViewModel) {
             Spacer(Modifier.height(6.dp))
             Chip("Reintentar", false) { vm.checkUpdate() }
         }
+    }
+}
+
+/** Atajos a las opciones de desarrollador (ninguna app puede activarlas sola; hay que tocar 7 veces el número de compilación). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeveloperSection() {
+    val ctx = LocalContext.current
+    var devOn by remember { mutableStateOf(DevTools.isEnabled(ctx)) }
+    var adbOn by remember { mutableStateOf(DevTools.isAdbEnabled(ctx)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            devOn = DevTools.isEnabled(ctx)
+            adbOn = DevTools.isAdbEnabled(ctx)
+            delay(1500)
+        }
+    }
+    Text(
+        "Opciones de desarrollador: " + (if (devOn) "ACTIVADAS" else "desactivadas") +
+            "   ·   Depuración USB/ADB: " + (if (adbOn) "ACTIVADA" else "desactivada"),
+        color = if (devOn) Metro.Lime else Metro.SubText, fontSize = 13.sp
+    )
+    if (!devOn) {
+        Text(
+            "Para activarlas: toca \"Acerca del dispositivo\", busca \"Número de compilación\" (a veces dentro de " +
+                "\"Información de software\" o \"Versión\") y tócalo 7 veces seguidas. Luego regresa aquí.",
+            color = Metro.SubText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+        )
+    } else {
+        Text(
+            "Dentro de opciones de desarrollador activa \"Depuración USB\" y \"Depuración inalámbrica\".",
+            color = Metro.SubText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("Acerca del dispositivo", !devOn) { DevTools.openAbout(ctx) }
+        Chip("Opciones de desarrollador", devOn) { DevTools.openDeveloper(ctx) }
+        Chip("Información del sistema", false) { DevTools.openSystemInfo(ctx) }
+    }
+    if (devOn) {
+        Spacer(Modifier.height(6.dp))
+        Text(DevTools.summary(ctx), color = Metro.SubText, fontSize = 11.sp)
     }
 }
